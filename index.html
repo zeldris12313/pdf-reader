@@ -88,7 +88,7 @@
         <div id="tab-xvideo" class="tab-panel">
             <div class="guide">
                 1. 喺 <b>X (Twitter) App</b> 撳「分享 → 複製連結」，再返嚟按「貼上並下載」。<br>
-                2. 或者喺 Safari 睇緊 X 貼文時，直接點一下 <b>Safari 萬用書籤</b> 即可自動下載並傳送至 Telegram。
+                2. 或者喺 Safari 睇緊 X 貼文時，直接點一下 <b>Safari 萬用書籤</b> 即可自動下載並傳送至 Telegram / 分享封面圖到 X。
             </div>
 
             <input type="url" id="x-url-input" placeholder="貼上 x.com 或 twitter.com 貼文連結..." autocomplete="off">
@@ -142,6 +142,9 @@
                 if (e.key === 'Enter') fetchXVideo();
             });
 
+            const params = new URLSearchParams(location.search);
+            const queryX = (params.get('x') || '').trim();
+
             if (location.hash.startsWith('#d=')) {
                 try {
                     const payload = JSON.parse(decodeURIComponent(location.hash.slice(3)));
@@ -151,15 +154,19 @@
                 } catch (e) {
                     document.getElementById('status').innerText = '❌ 資料解析失敗：' + e.message;
                 }
-            } else if (location.hash.startsWith('#x=')) {
-                try {
-                    const tweetUrl = decodeURIComponent(location.hash.slice(3));
-                    history.replaceState(null, '', location.pathname);
-                    switchTab('xvideo');
+            } else if (location.hash.startsWith('#x=') || queryX) {
+                let tweetUrl = queryX;
+                if (!tweetUrl && location.hash.startsWith('#x=')) {
+                    const rawHash = location.hash.slice(3);
+                    try { tweetUrl = decodeURIComponent(rawHash).trim(); } catch (_) { tweetUrl = rawHash.trim(); }
+                }
+                history.replaceState(null, '', location.pathname);
+                switchTab('xvideo');
+                if (tweetUrl) {
                     document.getElementById('x-url-input').value = tweetUrl;
                     fetchXVideo(tweetUrl);
-                } catch (e) {
-                    document.getElementById('x-status').innerText = '❌ 連結解析失敗：' + e.message;
+                } else {
+                    document.getElementById('x-status').innerText = '⚠️ 捷徑未傳入連結，請直接按「📋 貼上並下載」或檢查捷徑設定。';
                 }
             }
         };
@@ -361,11 +368,12 @@
             await triggerBlobShareOrDownload(item.blob, item.filename, item.mime);
         }
 
-        async function triggerBlobShareOrDownload(blob, filename, mime) {
+        async function triggerBlobShareOrDownload(blob, filename, mime, shareText) {
             const file = new File([blob], filename, { type: mime });
             if (navigator.canShare && navigator.canShare({ files: [file] })) {
                 try {
-                    await navigator.share({ files: [file] });
+                    const shareData = shareText ? { files: [file], text: shareText } : { files: [file] };
+                    await navigator.share(shareData);
                     return;
                 } catch (e) {
                     if (e.name === 'AbortError') return;
@@ -495,6 +503,62 @@
             return new Blob(chunks, { type: 'video/mp4' });
         }
 
+        async function blobToPng(blob) {
+            return new Promise((resolve, reject) => {
+                const url = URL.createObjectURL(blob);
+                const img = new Image();
+                img.onload = () => {
+                    const canvas = document.createElement('canvas');
+                    canvas.width = img.naturalWidth;
+                    canvas.height = img.naturalHeight;
+                    const ctx = canvas.getContext('2d');
+                    ctx.drawImage(img, 0, 0);
+                    URL.revokeObjectURL(url);
+                    canvas.toBlob((pngBlob) => {
+                        if (pngBlob) resolve(pngBlob);
+                        else reject(new Error('封面圖轉換失敗'));
+                    }, 'image/png');
+                };
+                img.onerror = () => {
+                    URL.revokeObjectURL(url);
+                    reject(new Error('封面圖解碼失敗'));
+                };
+                img.src = url;
+            });
+        }
+
+        async function ensureXCoverPng(idx) {
+            const item = xVideoState.items[idx];
+            if (!item) return null;
+            if (item.coverPngBlob) return item.coverPngBlob;
+
+            const workerUrl = localStorage.getItem('worker_url') || DEFAULT_WORKER;
+            if (item.thumbnail) {
+                const thumbProxy = `${workerUrl}?url=${encodeURIComponent(item.thumbnail)}`;
+                const res = await fetch(thumbProxy);
+                if (res.ok) {
+                    const rawBlob = await res.blob();
+                    item.coverPngBlob = await blobToPng(rawBlob);
+                    return item.coverPngBlob;
+                }
+            }
+
+            // 備援：如果貼文冇回傳 thumbnail，嘗試從預覽影片擷取當前畫面
+            const videoEl = document.getElementById(`x-video-el-${idx}`);
+            if (videoEl && videoEl.videoWidth > 0 && videoEl.videoHeight > 0) {
+                const canvas = document.createElement('canvas');
+                canvas.width = videoEl.videoWidth;
+                canvas.height = videoEl.videoHeight;
+                canvas.getContext('2d').drawImage(videoEl, 0, 0);
+                const pngBlob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
+                if (pngBlob) {
+                    item.coverPngBlob = pngBlob;
+                    return pngBlob;
+                }
+            }
+            throw new Error('無法取得影片封面圖');
+        }
+
         async function fetchXVideo(overrideUrl) {
             const inputEl = document.getElementById('x-url-input');
             const rawUrl = (overrideUrl || inputEl.value || '').trim();
@@ -532,12 +596,15 @@
                 xVideoState.items = data.videos.map((v, idx) => {
                     const suffix = data.videos.length > 1 ? `_${idx + 1}` : '';
                     const filename = `${baseHandle}_${data.id}${suffix}.mp4`;
+                    const coverFilename = `${baseHandle}_${data.id}${suffix}_封面.png`;
                     const proxyUrl = `${workerUrl}?url=${encodeURIComponent(v.url)}`;
                     return {
                         ...v,
                         filename,
+                        coverFilename,
                         proxyUrl,
-                        blob: null
+                        blob: null,
+                        coverPngBlob: null
                     };
                 });
 
@@ -581,13 +648,15 @@
                 const label = xVideoState.items.length > 1 ? `影片 ${idx + 1}` : '原畫質影片';
                 return `
                     <div class="video-item">
-                        <video class="video-preview" controls playsinline preload="metadata" poster="${escapeHtml(item.thumbnail)}" src="${escapeHtml(item.proxyUrl)}"></video>
+                        <video id="x-video-el-${idx}" class="video-preview" controls playsinline crossorigin="anonymous" preload="metadata" poster="${escapeHtml(item.thumbnail)}" src="${escapeHtml(item.proxyUrl)}"></video>
                         <div class="video-info">
                             <span>🎬 ${label}（${dim}${dur}）</span>
                             <span id="x-size-${idx}">準備就緒</span>
                         </div>
                         <button class="dl-btn dl-tg" id="x-tg-btn-${idx}" onclick="sendXVideoToTelegram(${idx})">✈️ 一鍵傳送影片到 Telegram</button>
+                        <button class="dl-btn dl-x" id="x-cover-share-btn-${idx}" onclick="shareXCoverToX(${idx})">𝕏 分享封面圖到 X (Twitter)</button>
                         <button class="dl-btn dl-pdf" id="x-save-btn-${idx}" onclick="saveXVideo(${idx})">💾 儲存影片到相簿 / 本機</button>
+                        <button class="dl-btn dl-png" id="x-cover-save-btn-${idx}" onclick="saveXCover(${idx})">🖼️ 本機儲存封面 PNG</button>
                         <button class="dl-btn dl-link" onclick="copyXDirectUrl(${idx})">🔗 複製原片直連</button>
                     </div>
                 `;
@@ -620,7 +689,7 @@
             progressWrap.style.display = 'none';
             const finalSize = formatBytes(blob.size);
             if (sizeEl) sizeEl.innerText = `✅ 已就緒 (${finalSize})`;
-            statusEl.innerText = `✅ 影片下載完成（${finalSize}），可以一鍵傳送到 Telegram 或儲存！`;
+            statusEl.innerText = `✅ 影片下載完成（${finalSize}），可以一鍵傳送到 Telegram、分享封面到 X 或儲存！`;
             return blob;
         }
 
@@ -643,7 +712,6 @@
                     .slice(0, 900);
 
                 try {
-                    // 優先由 Telegram 伺服器直接抓原片網址（最快、免手機上傳）
                     const urlRes = await fetch(`https://api.telegram.org/bot${botToken}/sendVideo`, {
                         method: 'POST',
                         headers: { 'Content-Type': 'application/json' },
@@ -657,7 +725,6 @@
                     const urlData = await urlRes.json();
 
                     if (!urlData.ok) {
-                        // 備援：上傳已下載嘅 MP4 Blob（支援到 50MB）
                         const blob = await ensureXVideoBlob(idx);
                         const fd = new FormData();
                         fd.append('chat_id', chatId);
@@ -683,7 +750,6 @@
                 }
             }
 
-            // 未設 Bot Token 或 Bot 失敗：下載 Blob 並叫出 iOS 系統分享選單（可直接揀 Telegram）
             btn.disabled = true;
             btn.innerText = '⏳ 準備分享檔案...';
             try {
@@ -691,6 +757,53 @@
                 await triggerBlobShareOrDownload(blob, item.filename, 'video/mp4');
             } catch (err) {
                 alert('影片下載失敗：' + err.message);
+            } finally {
+                btn.innerText = oldText;
+                btn.disabled = false;
+            }
+        }
+
+        async function shareXCoverToX(idx) {
+            const item = xVideoState.items[idx];
+            if (!item) return;
+            const btn = document.getElementById(`x-cover-share-btn-${idx}`);
+            const oldText = btn.innerText;
+            btn.disabled = true;
+            btn.innerText = '⏳ 正在擷取封面圖...';
+            try {
+                const pngBlob = await ensureXCoverPng(idx);
+                const meta = xVideoState.meta || {};
+                const shareText = (meta.text || (meta.handle ? `@${meta.handle}` : '')).slice(0, 200);
+                const file = new File([pngBlob], item.coverFilename, { type: 'image/png' });
+                if (navigator.canShare && navigator.canShare({ files: [file] })) {
+                    try {
+                        await navigator.share({ files: [file], text: shareText });
+                        return;
+                    } catch (e) {
+                        if (e.name === 'AbortError') return;
+                    }
+                }
+                alert('此瀏覽器不支援直接帶圖分享，請先按下方「本機儲存封面 PNG」再於 X 上傳。');
+            } catch (err) {
+                alert('封面圖取得失敗：' + err.message);
+            } finally {
+                btn.innerText = oldText;
+                btn.disabled = false;
+            }
+        }
+
+        async function saveXCover(idx) {
+            const item = xVideoState.items[idx];
+            if (!item) return;
+            const btn = document.getElementById(`x-cover-save-btn-${idx}`);
+            const oldText = btn.innerText;
+            btn.disabled = true;
+            btn.innerText = '⏳ 正在下載封面圖...';
+            try {
+                const pngBlob = await ensureXCoverPng(idx);
+                await triggerBlobShareOrDownload(pngBlob, item.coverFilename, 'image/png');
+            } catch (err) {
+                alert('封面圖下載失敗：' + err.message);
             } finally {
                 btn.innerText = oldText;
                 btn.disabled = false;
