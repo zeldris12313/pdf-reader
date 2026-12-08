@@ -5,24 +5,49 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-    <title>全能漫畫轉 PDF</title>
+    <title>全能漫畫 PDF & X 影片下載</title>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
     <style>
-        body { font-family: -apple-system, BlinkMacSystemFont, sans-serif; background: #121212; color: #fff; display: flex; justify-content: center; align-items: center; min-height: 100vh; margin: 0; padding: 16px; box-sizing: border-box; }
-        .card { background: #1e1e1e; padding: 1.6rem; border-radius: 16px; width: 100%; max-width: 420px; box-shadow: 0 8px 24px rgba(0,0,0,0.4); }
+        body { font-family: -apple-system, BlinkMacSystemFont, sans-serif; background: #121212; color: #fff; display: flex; justify-content: center; align-items: flex-start; min-height: 100vh; margin: 0; padding: 16px; box-sizing: border-box; }
+        .card { background: #1e1e1e; padding: 1.4rem; border-radius: 16px; width: 100%; max-width: 440px; box-shadow: 0 8px 24px rgba(0,0,0,0.4); margin-top: 8px; }
         .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; }
-        h2 { margin: 0; font-size: 1.25rem; }
+        h2 { margin: 0; font-size: 1.2rem; }
         .icon-btn { background: #2c2c2c; border: none; color: #fff; padding: 8px 12px; border-radius: 8px; font-size: 0.85rem; cursor: pointer; }
-        .guide { background: #262626; padding: 0.9rem; border-radius: 12px; font-size: 0.82rem; color: #ccc; line-height: 1.55; margin-bottom: 1rem; border: 1px solid #333; }
-        button.primary { width: 100%; padding: 13px; font-size: 0.98rem; font-weight: bold; border-radius: 10px; border: none; background: #ed2553; color: white; cursor: pointer; }
-        #status { margin-top: 0.9rem; font-size: 0.88rem; color: #bbb; text-align: center; min-height: 1.4rem; line-height: 1.5; word-break: break-word; white-space: pre-line; }
-        #result-box { display: none; margin-top: 1.1rem; padding: 1rem; background: #262626; border-radius: 12px; border: 1px solid #383838; }
+
+        .tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; background: #161616; padding: 4px; border-radius: 12px; margin-bottom: 1rem; border: 1px solid #2c2c2c; }
+        .tab-btn { background: transparent; color: #aaa; border: none; padding: 10px 8px; border-radius: 9px; font-size: 0.9rem; font-weight: bold; cursor: pointer; transition: background 0.15s, color 0.15s; }
+        .tab-btn.active { background: #2c2c2c; color: #fff; }
+        .tab-panel { display: none; }
+        .tab-panel.active { display: block; }
+
+        .guide { background: #262626; padding: 0.85rem; border-radius: 12px; font-size: 0.82rem; color: #ccc; line-height: 1.55; margin-bottom: 0.95rem; border: 1px solid #333; }
+        button.primary { width: 100%; padding: 13px; font-size: 0.96rem; font-weight: bold; border-radius: 10px; border: none; background: #ed2553; color: white; cursor: pointer; }
+        button.primary:disabled, .dl-btn:disabled { opacity: 0.6; cursor: not-allowed; }
+        .btn-row { display: grid; grid-template-columns: 1fr 1.35fr; gap: 8px; margin-bottom: 0.6rem; }
+        .secondary-btn { padding: 12px; font-size: 0.92rem; font-weight: bold; border-radius: 10px; border: 1px solid #444; background: #2a2a2a; color: #fff; cursor: pointer; }
+
+        .status-text { margin-top: 0.85rem; font-size: 0.88rem; color: #bbb; text-align: center; min-height: 1.4rem; line-height: 1.5; word-break: break-word; white-space: pre-line; }
+        .progress-wrap { display: none; width: 100%; height: 6px; background: #2c2c2c; border-radius: 999px; overflow: hidden; margin-top: 0.6rem; }
+        .progress-bar { height: 100%; width: 0%; background: linear-gradient(90deg, #24A1DE, #2ea043); transition: width 0.15s; }
+
+        #result-box, #x-result-box { display: none; margin-top: 1rem; padding: 1rem; background: #262626; border-radius: 12px; border: 1px solid #383838; }
         .book-title { font-size: 0.92rem; font-weight: bold; color: #fff; margin-bottom: 0.85rem; line-height: 1.4; word-break: break-word; }
-        .dl-btn { width: 100%; padding: 12px; font-size: 0.95rem; font-weight: bold; border-radius: 10px; border: none; color: #fff; cursor: pointer; margin-bottom: 0.55rem; display: flex; justify-content: center; align-items: center; gap: 6px; }
+        .tweet-meta { font-size: 0.84rem; color: #ccc; margin-bottom: 0.85rem; line-height: 1.45; word-break: break-word; }
+        .tweet-author { color: #fff; font-weight: bold; margin-bottom: 4px; }
+
+        .video-item { background: #1b1b1b; border: 1px solid #333; border-radius: 12px; padding: 0.8rem; margin-bottom: 0.85rem; }
+        .video-item:last-child { margin-bottom: 0; }
+        .video-preview { width: 100%; max-height: 300px; border-radius: 8px; background: #000; margin-bottom: 0.65rem; display: block; }
+        .video-info { font-size: 0.78rem; color: #aaa; margin-bottom: 0.65rem; display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+        .dl-btn { width: 100%; padding: 12px; font-size: 0.93rem; font-weight: bold; border-radius: 10px; border: none; color: #fff; cursor: pointer; margin-bottom: 0.55rem; display: flex; justify-content: center; align-items: center; gap: 6px; }
+        .dl-btn:last-child { margin-bottom: 0; }
         .dl-tg { background: #24A1DE; }
         .dl-x { background: #000000; border: 1px solid #444; }
         .dl-pdf { background: #2ea043; }
-        .dl-png { background: #1f6feb; margin-bottom: 0; }
+        .dl-png { background: #1f6feb; }
+        .dl-link { background: #333; color: #ddd; font-size: 0.85rem; padding: 10px; }
+
         #settings-panel { display: none; margin-top: 1.1rem; padding-top: 1.1rem; border-top: 1px solid #333; }
         input { width: 100%; padding: 11px; font-size: 0.9rem; border-radius: 10px; border: 1px solid #333; background: #2c2c2c; color: #fff; box-sizing: border-box; margin-bottom: 0.75rem; }
         label { display: block; font-size: 0.8rem; color: #bbb; margin-bottom: 4px; }
@@ -31,30 +56,63 @@
 <body>
     <div class="card">
         <div class="header">
-            <h2>漫畫轉 PDF</h2>
+            <h2>全能下載工具</h2>
             <button class="icon-btn" onclick="toggleSettings()">⚙️ 設定</button>
         </div>
 
-        <div class="guide">
-            1. 複製書籤代碼並存成 Safari 書籤。<br>
-            2. 喺 <b>nhentai / E-Hentai / MyReadingManga</b> 作品頁點一下書籤即自動高速生成檔案。
+        <div class="tabs">
+            <button class="tab-btn active" id="tab-btn-manga" onclick="switchTab('manga')">📚 漫畫轉 PDF</button>
+            <button class="tab-btn" id="tab-btn-xvideo" onclick="switchTab('xvideo')">🎬 X 影片下載</button>
         </div>
 
-        <button class="primary" onclick="copyBookmarklet()">📋 一鍵複製 Safari 書籤代碼</button>
-        <div id="status">等待接收作品資料...</div>
+        <!-- 分頁 1：漫畫轉 PDF -->
+        <div id="tab-manga" class="tab-panel active">
+            <div class="guide">
+                1. 複製萬用書籤代碼並存成 Safari 書籤。<br>
+                2. 喺 <b>nhentai / E-Hentai / MyReadingManga</b> 作品頁點一下書籤即自動高速生成 PDF（同一個書籤亦支援喺 <b>X 貼文頁</b> 一鍵下載影片）。
+            </div>
 
-        <div id="result-box">
-            <div class="book-title" id="display-title"></div>
-            <button class="dl-btn dl-tg" id="tg-btn" onclick="sendPdfToTelegram()">✈️ 一鍵傳送 PDF 到 Telegram</button>
-            <button class="dl-btn dl-x" onclick="shareCoverToX()">𝕏 分享封面圖到 X (Twitter)</button>
-            <button class="dl-btn dl-pdf" onclick="saveFile('pdf')">📄 本機儲存 PDF</button>
-            <button class="dl-btn dl-png" onclick="saveFile('png')">🖼️ 本機儲存封面 PNG</button>
+            <button class="primary" onclick="copyBookmarklet()">📋 一鍵複製 Safari 萬用書籤</button>
+            <div id="status" class="status-text">等待接收作品資料...</div>
+
+            <div id="result-box">
+                <div class="book-title" id="display-title"></div>
+                <button class="dl-btn dl-tg" id="tg-btn" onclick="sendPdfToTelegram()">✈️ 一鍵傳送 PDF 到 Telegram</button>
+                <button class="dl-btn dl-x" onclick="shareCoverToX()">𝕏 分享封面圖到 X (Twitter)</button>
+                <button class="dl-btn dl-pdf" onclick="saveFile('pdf')">📄 本機儲存 PDF</button>
+                <button class="dl-btn dl-png" onclick="saveFile('png')">🖼️ 本機儲存封面 PNG</button>
+            </div>
         </div>
 
+        <!-- 分頁 2：X (Twitter) 影片下載 -->
+        <div id="tab-xvideo" class="tab-panel">
+            <div class="guide">
+                1. 喺 <b>X (Twitter) App</b> 撳「分享 → 複製連結」，再返嚟按「貼上並下載」。<br>
+                2. 或者喺 Safari 睇緊 X 貼文時，直接點一下 <b>Safari 萬用書籤</b> 即可自動下載並傳送至 Telegram。
+            </div>
+
+            <input type="url" id="x-url-input" placeholder="貼上 x.com 或 twitter.com 貼文連結..." autocomplete="off">
+            <div class="btn-row">
+                <button class="secondary-btn" onclick="pasteAndFetchX()">📋 貼上並下載</button>
+                <button class="primary" id="x-fetch-btn" style="background:#1d9bf0;" onclick="fetchXVideo()">⬇️ 解析影片</button>
+            </div>
+
+            <div id="x-status" class="status-text">貼上 X 貼文連結即可一鍵下載</div>
+            <div class="progress-wrap" id="x-progress-wrap">
+                <div class="progress-bar" id="x-progress-bar"></div>
+            </div>
+
+            <div id="x-result-box">
+                <div class="tweet-meta" id="x-tweet-meta"></div>
+                <div id="x-video-list"></div>
+            </div>
+        </div>
+
+        <!-- 共用設定面板 -->
         <div id="settings-panel">
             <label>Cloudflare Worker 中轉站網址</label>
             <input type="url" id="worker-url" placeholder="https://tight-brook-0a4c.zeldris12313.workers.dev">
-            <label>Telegram Bot Token（選填：填咗可免選單直傳 PDF）</label>
+            <label>Telegram Bot Token（選填：填咗可免選單直傳 PDF / 影片）</label>
             <input type="text" id="tg-token" placeholder="例如 123456789:AAH...">
             <label>Telegram Chat ID（選填：你嘅 User ID 或頻道 ID）</label>
             <input type="text" id="tg-chat-id" placeholder="例如 987654321 或 -100123456789">
@@ -65,11 +123,13 @@
     <script>
         const DEFAULT_WORKER = "https://tight-brook-0a4c.zeldris12313.workers.dev";
         const NH_SERVERS = ['https://i.nhentai.net', 'https://i2.nhentai.net', 'https://i3.nhentai.net'];
-        const CONCURRENCY = 4; // 同時 4 線程並發抓圖
+        const CONCURRENCY = 4;
         let readyFiles = { pdf: null, png: null, title: '' };
+        let xVideoState = { meta: null, items: [] };
         let wakeLock = null;
 
-        const BOOKMARKLET_CODE = `javascript:(async()=>{const h=location.hostname,u='https://zeldris12313.github.io/pdf-reader/';const go=(d)=>{location.href=u+'#d='+encodeURIComponent(JSON.stringify(d))};if(h.includes('nhentai')){const t=(document.querySelector('h2.title')||document.querySelector('h1.title')||{innerText:document.title}).innerText;const imgs=[...document.querySelectorAll('#thumbnail-container img')];const urls=[];let mid=null;imgs.forEach(i=>{const s=i.dataset.src||i.src||'';const m=s.match(/\\/galleries\\/(\\d+)\\/(\\d+)t\\.(jpg|png|gif|webp)/i);if(m){if(!mid)mid=m[1];if(m[1]===mid)urls.push('https://i.nhentai.net/galleries/'+m[1]+'/'+m[2]+'.'+m[3])}});if(!urls.length)return alert('找不到圖片，請先進入作品介紹頁');go({title:t,urls})}else if(h.includes('myreadingmanga')){const t=(document.querySelector('h1.entry-title')||{innerText:document.title}).innerText;const urls=[...new Set([...document.querySelectorAll('.entry-content img')].map(i=>i.dataset.src||i.dataset.lazySrc||i.src).filter(s=>s&&s.startsWith('http')&&!/avatar|logo|icon|blank\\.gif/i.test(s)))];if(!urls.length)return alert('找不到圖片');go({title:t,urls})}else if(h.includes('e-hentai')||h.includes('exhentai')){const t=(document.querySelector('#gj')||document.querySelector('#gn')||{innerText:document.title}).innerText;const box=document.createElement('div');box.style='position:fixed;top:12px;left:12px;right:12px;z-index:999999;background:#ed2553;color:#fff;padding:14px;border-radius:12px;font-size:15px;font-weight:bold;text-align:center;box-shadow:0 4px 12px rgba(0,0,0,.5)';document.body.appendChild(box);const base=location.href.split('?')[0];let maxP=0;[...document.body.innerHTML.matchAll(/\\?p=(\\d+)/g)].forEach(m=>maxP=Math.max(maxP,+m[1]));const links=[];for(let p=0;p<=maxP;p++){box.innerText='掃描目錄頁 '+(p+1)+'/'+(maxP+1)+'...';const html=p===0?document.body.innerHTML:await(await fetch(base+'?p='+p)).text();[...html.matchAll(/https:\\/\\/e[x-]hentai\\.org\\/s\\/[a-z0-9]+\\/\\d+-\\d+/gi)].forEach(m=>{if(!links.includes(m[0]))links.push(m[0])})}const urls=[];for(let i=0;i<links.length;i++){box.innerText='解析原圖 '+(i+1)+'/'+links.length+'...';const html=await(await fetch(links[i])).text();const m=html.match(/<img id="img"[^>]+src="([^"]+)"/i);if(m)urls.push(m[1])}box.remove();if(!urls.length)return alert('找不到原圖');go({title:t,urls})}else{alert('請在 nhentai、E-Hentai 或 MyReadingManga 作品頁面按此書籤')}})();`;
+        // 萬用書籤：支援 nhentai / MyReadingManga / E-Hentai / X (Twitter)
+        const BOOKMARKLET_CODE = `javascript:(async()=>{const h=location.hostname,u='https://zeldris12313.github.io/pdf-reader/';const go=(d)=>{location.href=u+'#d='+encodeURIComponent(JSON.stringify(d))};if(h.includes('x.com')||h.includes('twitter.com')){if(!/\\/status\\/\\d+/i.test(location.pathname))return alert('請先點入包含影片的 X 貼文頁面再按此書籤');location.href=u+'#x='+encodeURIComponent(location.href);return}if(h.includes('nhentai')){const t=(document.querySelector('h2.title')||document.querySelector('h1.title')||{innerText:document.title}).innerText;const imgs=[...document.querySelectorAll('#thumbnail-container img')];const urls=[];let mid=null;imgs.forEach(i=>{const s=i.dataset.src||i.src||'';const m=s.match(/\\/galleries\\/(\\d+)\\/(\\d+)t\\.(jpg|png|gif|webp)/i);if(m){if(!mid)mid=m[1];if(m[1]===mid)urls.push('https://i.nhentai.net/galleries/'+m[1]+'/'+m[2]+'.'+m[3])}});if(!urls.length)return alert('找不到圖片，請先進入作品介紹頁');go({title:t,urls})}else if(h.includes('myreadingmanga')){const t=(document.querySelector('h1.entry-title')||{innerText:document.title}).innerText;const urls=[...new Set([...document.querySelectorAll('.entry-content img')].map(i=>i.dataset.src||i.dataset.lazySrc||i.src).filter(s=>s&&s.startsWith('http')&&!/avatar|logo|icon|blank\\.gif/i.test(s)))];if(!urls.length)return alert('找不到圖片');go({title:t,urls})}else if(h.includes('e-hentai')||h.includes('exhentai')){const t=(document.querySelector('#gj')||document.querySelector('#gn')||{innerText:document.title}).innerText;const box=document.createElement('div');box.style='position:fixed;top:12px;left:12px;right:12px;z-index:999999;background:#ed2553;color:#fff;padding:14px;border-radius:12px;font-size:15px;font-weight:bold;text-align:center;box-shadow:0 4px 12px rgba(0,0,0,.5)';document.body.appendChild(box);const base=location.href.split('?')[0];let maxP=0;[...document.body.innerHTML.matchAll(/\\?p=(\\d+)/g)].forEach(m=>maxP=Math.max(maxP,+m[1]));const links=[];for(let p=0;p<=maxP;p++){box.innerText='掃描目錄頁 '+(p+1)+'/'+(maxP+1)+'...';const html=p===0?document.body.innerHTML:await(await fetch(base+'?p='+p)).text();[...html.matchAll(/https:\\/\\/e[x-]hentai\\.org\\/s\\/[a-z0-9]+\\/\\d+-\\d+/gi)].forEach(m=>{if(!links.includes(m[0]))links.push(m[0])})}const urls=[];for(let i=0;i<links.length;i++){box.innerText='解析原圖 '+(i+1)+'/'+links.length+'...';const html=await(await fetch(links[i])).text();const m=html.match(/<img id="img"[^>]+src="([^"]+)"/i);if(m)urls.push(m[1])}box.remove();if(!urls.length)return alert('找不到原圖');go({title:t,urls})}else{alert('請在 nhentai、E-Hentai、MyReadingManga 或 X (Twitter) 貼文頁面按此書籤')}})();`;
 
         window.onload = () => {
             const saved = localStorage.getItem('worker_url') || DEFAULT_WORKER;
@@ -78,21 +138,43 @@
             document.getElementById('tg-token').value = localStorage.getItem('tg_token') || '';
             document.getElementById('tg-chat-id').value = localStorage.getItem('tg_chat_id') || '';
 
+            document.getElementById('x-url-input').addEventListener('keydown', (e) => {
+                if (e.key === 'Enter') fetchXVideo();
+            });
+
             if (location.hash.startsWith('#d=')) {
                 try {
                     const payload = JSON.parse(decodeURIComponent(location.hash.slice(3)));
                     history.replaceState(null, '', location.pathname);
+                    switchTab('manga');
                     buildPdfFromPayload(payload);
                 } catch (e) {
                     document.getElementById('status').innerText = '❌ 資料解析失敗：' + e.message;
                 }
+            } else if (location.hash.startsWith('#x=')) {
+                try {
+                    const tweetUrl = decodeURIComponent(location.hash.slice(3));
+                    history.replaceState(null, '', location.pathname);
+                    switchTab('xvideo');
+                    document.getElementById('x-url-input').value = tweetUrl;
+                    fetchXVideo(tweetUrl);
+                } catch (e) {
+                    document.getElementById('x-status').innerText = '❌ 連結解析失敗：' + e.message;
+                }
             }
         };
+
+        function switchTab(name) {
+            ['manga', 'xvideo'].forEach((t) => {
+                document.getElementById('tab-' + t).classList.toggle('active', t === name);
+                document.getElementById('tab-btn-' + t).classList.toggle('active', t === name);
+            });
+        }
 
         async function copyBookmarklet() {
             try {
                 await navigator.clipboard.writeText(BOOKMARKLET_CODE);
-                alert('✅ 已複製書籤代碼！');
+                alert('✅ 已複製萬用書籤代碼！');
             } catch (_) {
                 prompt('請全選複製以下代碼並存成 Safari 書籤網址：', BOOKMARKLET_CODE);
             }
@@ -109,24 +191,39 @@
             if (url.endsWith('/')) url = url.slice(0, -1);
             localStorage.setItem('worker_url', url || DEFAULT_WORKER);
             localStorage.setItem('tg_token', document.getElementById('tg-token').value.trim());
-            localStorage.setItem('tg_chat_id', document.getElementById('tg-chat-id').value.trim());
+            localStorage.setItem('tg-chat-id', document.getElementById('tg-chat-id').value.trim());
             alert('✅ 設定已儲存！');
             document.getElementById('settings-panel').style.display = 'none';
         }
 
-        function sanitizeFilename(name) {
-            return (name || 'manga')
+        function sanitizeFilename(name, fallback = 'manga') {
+            return (name || fallback)
                 .replace(/[\/\\?%*:|"<>]/g, '_')
                 .replace(/\s+/g, ' ')
                 .trim()
-                .slice(0, 110) || 'manga';
+                .slice(0, 110) || fallback;
+        }
+
+        function formatBytes(bytes) {
+            if (!bytes) return '';
+            if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(0) + ' KB';
+            return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
+        }
+
+        function formatDuration(sec) {
+            if (!sec) return '';
+            const total = Math.round(sec);
+            const m = Math.floor(total / 60);
+            const s = String(total % 60).padStart(2, '0');
+            return `${m}:${s}`;
         }
 
         async function requestWakeLock() {
             try { if ('wakeLock' in navigator) wakeLock = await navigator.wakeLock.request('screen'); } catch (_) {}
         }
 
-        // 高速圖片處理：JPG/PNG 原圖直接零重壓寫入 PDF，僅封面與 WebP 經 Canvas 轉換
+        // ==================== 漫畫轉 PDF 功能 ====================
+
         async function preparePageData(blob, isCover) {
             const mime = (blob.type || '').toLowerCase();
             const isDirectSupported = !isCover && (mime === 'image/jpeg' || mime === 'image/jpg' || mime === 'image/png');
@@ -176,7 +273,6 @@
             });
         }
 
-        // 帶自動重試的單頁抓取
         async function fetchSinglePage(workerUrl, rawUrl, index) {
             let targetImg = rawUrl;
             if (targetImg.includes('i.nhentai.net')) {
@@ -262,14 +358,23 @@
         async function saveFile(type) {
             const item = readyFiles[type];
             if (!item) return;
-            const file = new File([item.blob], item.filename, { type: item.mime });
+            await triggerBlobShareOrDownload(item.blob, item.filename, item.mime);
+        }
+
+        async function triggerBlobShareOrDownload(blob, filename, mime) {
+            const file = new File([blob], filename, { type: mime });
             if (navigator.canShare && navigator.canShare({ files: [file] })) {
-                try { await navigator.share({ files: [file] }); return; } catch (e) { if (e.name === 'AbortError') return; }
+                try {
+                    await navigator.share({ files: [file] });
+                    return;
+                } catch (e) {
+                    if (e.name === 'AbortError') return;
+                }
             }
-            const url = URL.createObjectURL(item.blob);
+            const url = URL.createObjectURL(blob);
             const a = document.createElement('a');
             a.href = url;
-            a.download = item.filename;
+            a.download = filename;
             document.body.appendChild(a);
             a.click();
             a.remove();
@@ -298,7 +403,6 @@
 
                 status.innerText = `《${title}》\n高速並發下載中 (0 / ${total} 頁)...`;
 
-                // 4 線程工作池並發抓取與解碼
                 const workers = Array.from({ length: Math.min(CONCURRENCY, total) }, async () => {
                     while (true) {
                         const idx = cursor++;
@@ -326,7 +430,7 @@
                         pdf.addPage([p.width, p.height], orientation);
                     }
                     pdf.addImage(p.imgData, p.format, 0, 0, p.width, p.height, undefined, 'FAST');
-                    pageResults[i] = null; // 寫入一頁即釋放該頁記憶體
+                    pageResults[i] = null;
                 }
 
                 readyFiles.pdf = { blob: pdf.output('blob'), filename: `${title}.pdf`, mime: 'application/pdf' };
@@ -342,6 +446,283 @@
                 status.innerText = `❌ 錯誤：${err.message}`;
             } finally {
                 if (wakeLock) { wakeLock.release(); wakeLock = null; }
+            }
+        }
+
+        // ==================== X (Twitter) 影片下載功能 ====================
+
+        async function pasteAndFetchX() {
+            const input = document.getElementById('x-url-input');
+            try {
+                const clip = (await navigator.clipboard.readText()).trim();
+                if (!clip) {
+                    alert('剪貼簿係空嘅，請先喺 X 複製貼文連結');
+                    return;
+                }
+                input.value = clip;
+                fetchXVideo(clip);
+            } catch (_) {
+                input.focus();
+                alert('Safari 限制自動讀取剪貼簿，請長按輸入框手動貼上再按「解析影片」。');
+            }
+        }
+
+        async function downloadBlobWithProgress(proxyUrl, onProgress) {
+            const res = await fetch(proxyUrl);
+            if (!res.ok) throw new Error(`影片下載失敗 (HTTP ${res.status})`);
+
+            const total = Number(res.headers.get('Content-Length') || 0);
+            if (!res.body || !res.body.getReader) {
+                const blob = await res.blob();
+                onProgress(100, blob.size, blob.size);
+                return blob;
+            }
+
+            const reader = res.body.getReader();
+            const chunks = [];
+            let received = 0;
+
+            while (true) {
+                const { done, value } = await reader.read();
+                if (done) break;
+                chunks.push(value);
+                received += value.byteLength;
+                const pct = total ? Math.min(100, Math.round((received / total) * 100)) : 50;
+                onProgress(pct, received, total);
+            }
+
+            onProgress(100, received, total || received);
+            return new Blob(chunks, { type: 'video/mp4' });
+        }
+
+        async function fetchXVideo(overrideUrl) {
+            const inputEl = document.getElementById('x-url-input');
+            const rawUrl = (overrideUrl || inputEl.value || '').trim();
+            if (!rawUrl) {
+                alert('請先貼上 X (Twitter) 貼文連結');
+                return;
+            }
+
+            const workerUrl = localStorage.getItem('worker_url') || DEFAULT_WORKER;
+            const statusEl = document.getElementById('x-status');
+            const resultBox = document.getElementById('x-result-box');
+            const progressWrap = document.getElementById('x-progress-wrap');
+            const progressBar = document.getElementById('x-progress-bar');
+            const fetchBtn = document.getElementById('x-fetch-btn');
+
+            resultBox.style.display = 'none';
+            progressWrap.style.display = 'none';
+            progressBar.style.width = '0%';
+            fetchBtn.disabled = true;
+            xVideoState = { meta: null, items: [] };
+            statusEl.innerText = '🔍 正在解析 X 貼文影片...';
+
+            try {
+                const apiReq = `${workerUrl}?action=xvideo&url=${encodeURIComponent(rawUrl)}`;
+                const res = await fetch(apiReq);
+                const data = await res.json();
+
+                if (!res.ok || !data.ok || !data.videos || !data.videos.length) {
+                    throw new Error((data && data.error) || '解析失敗，請確認連結係公開貼文並包含影片');
+                }
+
+                xVideoState.meta = data;
+                const baseHandle = sanitizeFilename(data.handle || 'x_video', 'x_video');
+
+                xVideoState.items = data.videos.map((v, idx) => {
+                    const suffix = data.videos.length > 1 ? `_${idx + 1}` : '';
+                    const filename = `${baseHandle}_${data.id}${suffix}.mp4`;
+                    const proxyUrl = `${workerUrl}?url=${encodeURIComponent(v.url)}`;
+                    return {
+                        ...v,
+                        filename,
+                        proxyUrl,
+                        blob: null
+                    };
+                });
+
+                renderXVideoResults();
+                resultBox.style.display = 'block';
+                statusEl.innerText = `✅ 成功解析 ${xVideoState.items.length} 段影片！`;
+
+                // 如果只有 1 段影片，自動預載成 Blob 實現真正「一鍵傳送 / 儲存」
+                if (xVideoState.items.length === 1) {
+                    await ensureXVideoBlob(0);
+                }
+            } catch (err) {
+                statusEl.innerText = `❌ ${err.message}`;
+            } finally {
+                fetchBtn.disabled = false;
+            }
+        }
+
+        function escapeHtml(str) {
+            return String(str || '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;');
+        }
+
+        function renderXVideoResults() {
+            const meta = xVideoState.meta;
+            const metaEl = document.getElementById('x-tweet-meta');
+            const listEl = document.getElementById('x-video-list');
+
+            const authorText = meta.author
+                ? `${escapeHtml(meta.author)} (@${escapeHtml(meta.handle)})`
+                : `@${escapeHtml(meta.handle || 'X')}`;
+            const snippet = meta.text ? escapeHtml(meta.text.slice(0, 140)) + (meta.text.length > 140 ? '…' : '') : '';
+            metaEl.innerHTML = `<div class="tweet-author">𝕏 ${authorText}</div>${snippet ? `<div>${snippet}</div>` : ''}`;
+
+            listEl.innerHTML = xVideoState.items.map((item, idx) => {
+                const dim = item.width && item.height ? `${item.width}×${item.height}` : 'MP4';
+                const dur = item.duration ? `・${formatDuration(item.duration)}` : '';
+                const label = xVideoState.items.length > 1 ? `影片 ${idx + 1}` : '原畫質影片';
+                return `
+                    <div class="video-item">
+                        <video class="video-preview" controls playsinline preload="metadata" poster="${escapeHtml(item.thumbnail)}" src="${escapeHtml(item.proxyUrl)}"></video>
+                        <div class="video-info">
+                            <span>🎬 ${label}（${dim}${dur}）</span>
+                            <span id="x-size-${idx}">準備就緒</span>
+                        </div>
+                        <button class="dl-btn dl-tg" id="x-tg-btn-${idx}" onclick="sendXVideoToTelegram(${idx})">✈️ 一鍵傳送影片到 Telegram</button>
+                        <button class="dl-btn dl-pdf" id="x-save-btn-${idx}" onclick="saveXVideo(${idx})">💾 儲存影片到相簿 / 本機</button>
+                        <button class="dl-btn dl-link" onclick="copyXDirectUrl(${idx})">🔗 複製原片直連</button>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        async function ensureXVideoBlob(idx) {
+            const item = xVideoState.items[idx];
+            if (!item) return null;
+            if (item.blob) return item.blob;
+
+            const statusEl = document.getElementById('x-status');
+            const progressWrap = document.getElementById('x-progress-wrap');
+            const progressBar = document.getElementById('x-progress-bar');
+            const sizeEl = document.getElementById(`x-size-${idx}`);
+
+            progressWrap.style.display = 'block';
+            progressBar.style.width = '5%';
+            if (sizeEl) sizeEl.innerText = '下載中...';
+            statusEl.innerText = '⏳ 正在下載高畫質 MP4...';
+
+            const blob = await downloadBlobWithProgress(item.proxyUrl, (pct, received, total) => {
+                progressBar.style.width = pct + '%';
+                const txt = total ? `${pct}% (${formatBytes(received)} / ${formatBytes(total)})` : formatBytes(received);
+                statusEl.innerText = `⏳ 正在下載高畫質 MP4... ${txt}`;
+                if (sizeEl) sizeEl.innerText = txt;
+            });
+
+            item.blob = blob;
+            progressWrap.style.display = 'none';
+            const finalSize = formatBytes(blob.size);
+            if (sizeEl) sizeEl.innerText = `✅ 已就緒 (${finalSize})`;
+            statusEl.innerText = `✅ 影片下載完成（${finalSize}），可以一鍵傳送到 Telegram 或儲存！`;
+            return blob;
+        }
+
+        async function sendXVideoToTelegram(idx) {
+            const item = xVideoState.items[idx];
+            if (!item) return;
+
+            const botToken = (localStorage.getItem('tg_token') || '').trim();
+            const chatId = (localStorage.getItem('tg_chat_id') || '').trim();
+            const btn = document.getElementById(`x-tg-btn-${idx}`);
+            const oldText = btn.innerText;
+
+            if (botToken && chatId) {
+                btn.disabled = true;
+                btn.innerText = '⏳ 正在傳送影片至 Telegram...';
+                const meta = xVideoState.meta || {};
+                const caption = [meta.handle ? `@${meta.handle}` : '', meta.text || '']
+                    .filter(Boolean)
+                    .join('\n')
+                    .slice(0, 900);
+
+                try {
+                    // 優先由 Telegram 伺服器直接抓原片網址（最快、免手機上傳）
+                    const urlRes = await fetch(`https://api.telegram.org/bot${botToken}/sendVideo`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            chat_id: chatId,
+                            video: item.url,
+                            caption,
+                            supports_streaming: true
+                        })
+                    });
+                    const urlData = await urlRes.json();
+
+                    if (!urlData.ok) {
+                        // 備援：上傳已下載嘅 MP4 Blob（支援到 50MB）
+                        const blob = await ensureXVideoBlob(idx);
+                        const fd = new FormData();
+                        fd.append('chat_id', chatId);
+                        fd.append('video', blob, item.filename);
+                        if (caption) fd.append('caption', caption);
+                        fd.append('supports_streaming', 'true');
+
+                        const uploadRes = await fetch(`https://api.telegram.org/bot${botToken}/sendVideo`, {
+                            method: 'POST',
+                            body: fd
+                        });
+                        const uploadData = await uploadRes.json();
+                        if (!uploadData.ok) throw new Error(uploadData.description || 'Bot 傳送失敗');
+                    }
+
+                    btn.innerText = '✅ 已傳送影片到 Telegram！';
+                    setTimeout(() => { btn.innerText = oldText; btn.disabled = false; }, 3000);
+                    return;
+                } catch (err) {
+                    alert('Bot 直傳失敗（改用系統分享選單）：\n' + err.message);
+                    btn.innerText = oldText;
+                    btn.disabled = false;
+                }
+            }
+
+            // 未設 Bot Token 或 Bot 失敗：下載 Blob 並叫出 iOS 系統分享選單（可直接揀 Telegram）
+            btn.disabled = true;
+            btn.innerText = '⏳ 準備分享檔案...';
+            try {
+                const blob = await ensureXVideoBlob(idx);
+                await triggerBlobShareOrDownload(blob, item.filename, 'video/mp4');
+            } catch (err) {
+                alert('影片下載失敗：' + err.message);
+            } finally {
+                btn.innerText = oldText;
+                btn.disabled = false;
+            }
+        }
+
+        async function saveXVideo(idx) {
+            const item = xVideoState.items[idx];
+            if (!item) return;
+            const btn = document.getElementById(`x-save-btn-${idx}`);
+            const oldText = btn.innerText;
+            btn.disabled = true;
+            btn.innerText = '⏳ 正在準備影片...';
+            try {
+                const blob = await ensureXVideoBlob(idx);
+                await triggerBlobShareOrDownload(blob, item.filename, 'video/mp4');
+            } catch (err) {
+                alert('影片下載失敗：' + err.message);
+            } finally {
+                btn.innerText = oldText;
+                btn.disabled = false;
+            }
+        }
+
+        async function copyXDirectUrl(idx) {
+            const item = xVideoState.items[idx];
+            if (!item) return;
+            try {
+                await navigator.clipboard.writeText(item.url);
+                alert('✅ 已複製影片直連網址！');
+            } catch (_) {
+                prompt('影片原片直連：', item.url);
             }
         }
     </script>
